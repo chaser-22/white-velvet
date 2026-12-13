@@ -1,9 +1,11 @@
-name: V2 Build Verification
+name: Build Verification
 
 on:
   push:
     branches:
+      - main
       - white-velvet-v2
+  pull_request:
 
 permissions:
   contents: read
@@ -13,16 +15,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout V2
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Use Node 24
         uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
 
       - name: Build production app
         run: npm run build

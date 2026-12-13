@@ -3,6 +3,7 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import WebGLBoundary from "./WebGLBoundary";
 
 const vertexShader = /* glsl */ `
 uniform float uTime;
@@ -124,28 +125,32 @@ function LoaderFabric() {
   );
 }
 
+function markLoaderReady() {
+  const win = window as Window & { __wvV2LoaderReady?: boolean };
+  win.__wvV2LoaderReady = true;
+  window.dispatchEvent(new Event("wv:v2-loader-ready"));
+}
+
 export default function V2LoaderScene() {
   return (
     <div className="v2-loader-canvas" aria-hidden="true">
-      <Canvas
-        frameloop="always"
-        dpr={[1, 1.15]}
-        camera={{ position: [0, 0, 4.3], fov: 42 }}
-        gl={{
-          alpha: false,
-          antialias: true,
-          powerPreference: "high-performance",
-          stencil: false,
-        }}
-        onCreated={() => {
-          const win = window as Window & { __wvV2LoaderReady?: boolean };
-          win.__wvV2LoaderReady = true;
-          window.dispatchEvent(new Event("wv:v2-loader-ready"));
-        }}
-      >
-        <color attach="background" args={["#d8d2c5"]} />
-        <LoaderFabric />
-      </Canvas>
+      <WebGLBoundary fallback={null} onError={markLoaderReady}>
+        <Canvas
+          frameloop="always"
+          dpr={[1, 1.15]}
+          camera={{ position: [0, 0, 4.3], fov: 42 }}
+          gl={{
+            alpha: false,
+            antialias: true,
+            powerPreference: "high-performance",
+            stencil: false,
+          }}
+          onCreated={markLoaderReady}
+        >
+          <color attach="background" args={["#d8d2c5"]} />
+          <LoaderFabric />
+        </Canvas>
+      </WebGLBoundary>
     </div>
   );
 }

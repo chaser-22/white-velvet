@@ -34,13 +34,22 @@ function Comparison({
   const stageRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<number | null>(null);
   const pendingValue = useRef(52);
+  const gesture = useRef({ startValue: 52, scrolling: false });
 
   useEffect(() => () => {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
   }, []);
 
-  const onInput = (event: FormEvent<HTMLInputElement>) => {
-    pendingValue.current = Number(event.currentTarget.value);
+  // A touch moves a range input before the browser knows it is a page scroll.
+  // When the browser takes the gesture over (pointercancel), undo that movement.
+  const keepStartValue = (input: HTMLInputElement) => {
+    if (!gesture.current.scrolling) return;
+    input.value = String(gesture.current.startValue);
+    update(gesture.current.startValue);
+  };
+
+  const update = (value: number) => {
+    pendingValue.current = value;
     if (frameRef.current !== null) return;
 
     frameRef.current = requestAnimationFrame(() => {
@@ -52,6 +61,11 @@ function Comparison({
       }
       frameRef.current = null;
     });
+  };
+
+  const onInput = (event: FormEvent<HTMLInputElement>) => {
+    if (gesture.current.scrolling) keepStartValue(event.currentTarget);
+    else update(Number(event.currentTarget.value));
   };
 
   return (
@@ -97,6 +111,14 @@ function Comparison({
           max="100"
           defaultValue={52}
           onInput={onInput}
+          onPointerDown={(event) => {
+            gesture.current = { startValue: Number(event.currentTarget.value), scrolling: false };
+          }}
+          onPointerCancel={(event) => {
+            gesture.current.scrolling = true;
+            keepStartValue(event.currentTarget);
+          }}
+          onTouchEnd={(event) => keepStartValue(event.currentTarget)}
           aria-label={`Jämför före och efter för ${item.title}`}
         />
       </div>

@@ -32,6 +32,7 @@ const jsonLd = {
 export default function Home() {
   return (
     <div className="v2-site">
+      <noscript><style>{".v2-loader{display:none}"}</style></noscript>
       <a className="skip-link" href="#main-content">Hoppa till innehåll</a>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <MotionEngine />

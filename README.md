@@ -5,7 +5,7 @@ A production-oriented Next.js rebuild for White Velvet in Västerås.
 ## Highlights
 
 - A fixed Three.js / React Three Fiber fabric scene that continues through the **entire website** and reacts to scroll + pointer movement.
-- Graceful reduced-motion fallback.
+- Graceful fallback to a static background for reduced motion and devices without WebGL.
 - Premium Scandinavian responsive UI.
 - Real White Velvet service / before-after imagery referenced from the current site.
 - Multi-step booking request flow with client validation, honeypot spam field and server-side validation.
@@ -22,6 +22,14 @@ npm run dev
 
 Open `http://localhost:3000`.
 
+Before pushing, run:
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
+
 ## Production booking delivery
 
 Set these environment variables in Vercel:
@@ -32,7 +40,9 @@ BOOKING_FROM_EMAIL=White Velvet <booking@your-verified-domain.se>
 BOOKING_TO_EMAIL=info@white-velvet.com
 ```
 
-Without those variables the booking route validates requests and logs them server-side, which is useful for local development but should not be the final production delivery method.
+Without those variables, the booking route validates requests and logs a reference in development. In production it returns `503`, so the form shows an error instead of silently losing bookings.
+
+The route sends the business email first and treats that as the result of the request; the customer confirmation is best-effort. Requests are limited per IP and per email address, but the counters are in memory and per server instance. For stricter limits, move them to a shared store.
 
 ## Content that should be confirmed before launch
 

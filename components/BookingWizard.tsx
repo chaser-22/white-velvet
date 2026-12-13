@@ -1,10 +1,12 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import Link from "next/link";
 import { CSSProperties, FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { bookingServices } from "@/lib/content";
+import { bookingServices, timeSlots } from "@/lib/content";
 
 const labels = ["Tjänst", "Detaljer", "Plats", "Tid", "Kontakt", "Klart"];
+const genericError = "Förfrågan kunde inte skickas. Försök igen eller ring oss direkt.";
 
 type FormData = {
   service: string;
@@ -45,6 +47,7 @@ export default function BookingWizard() {
   const [data, setData] = useState<FormData>(initial);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [reference, setReference] = useState("");
+  const [errorMessage, setErrorMessage] = useState(genericError);
   const [today, setToday] = useState("");
   const [transitioning, setTransitioning] = useState(false);
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
@@ -77,6 +80,8 @@ export default function BookingWizard() {
   function moveToStep(next: number, nextDirection: "forward" | "backward") {
     if (transitioning || next === step) return;
 
+    // Functional update: after a retry this closure can still hold the old "error".
+    setStatus((current) => (current === "error" ? "idle" : current));
     setDirection(nextDirection);
 
     if (reducedMotion.current) {
@@ -104,6 +109,10 @@ export default function BookingWizard() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+
+    // Pressing Enter in an earlier step's field can submit the form implicitly.
+    if (step !== 4 || status === "loading") return;
+
     setStatus("loading");
     try {
       const response = await fetch("/api/booking", {
@@ -112,11 +121,16 @@ export default function BookingWizard() {
         body: JSON.stringify(data),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Något gick fel");
+      if (!response.ok) {
+        setErrorMessage(typeof result.error === "string" ? result.error : genericError);
+        setStatus("error");
+        return;
+      }
       setReference(result.reference);
       setStatus("success");
       moveToStep(5, "forward");
     } catch {
+      setErrorMessage(genericError);
       setStatus("error");
     }
   }
@@ -214,11 +228,7 @@ export default function BookingWizard() {
                     <span>Tidsfönster *</span>
                     <select required value={data.time} onChange={(e) => update("time", e.target.value)}>
                       <option value="">Välj tid</option>
-                      <option>08:00–11:00</option>
-                      <option>11:00–14:00</option>
-                      <option>14:00–17:00</option>
-                      <option>17:00–20:00</option>
-                      <option>Flexibel</option>
+                      {timeSlots.map((slot) => <option key={slot}>{slot}</option>)}
                     </select>
                   </label>
                 </div>
@@ -236,7 +246,7 @@ export default function BookingWizard() {
                 <label className="hidden-field" aria-hidden="true">Company<input tabIndex={-1} value={data.company} onChange={(e) => update("company", e.target.value)} autoComplete="off" /></label>
                 <label className="consent-row">
                   <input type="checkbox" checked={data.consent} onChange={(e) => update("consent", e.target.checked)} />
-                  <span>Jag godkänner att White Velvet använder mina uppgifter för att hantera denna bokningsförfrågan. *</span>
+                  <span>Jag godkänner att White Velvet använder mina uppgifter för att hantera denna bokningsförfrågan enligt <Link href="/integritet" target="_blank">integritetspolicyn</Link>. *</span>
                 </label>
               </>
             )}
@@ -273,7 +283,7 @@ export default function BookingWizard() {
               )}
             </div>
           )}
-          {status === "error" && <p className="form-error" role="alert">Förfrågan kunde inte skickas. Försök igen eller ring oss direkt.</p>}
+          {status === "error" && <p className="form-error" role="alert">{errorMessage}</p>}
         </form>
       </div>
     </div>

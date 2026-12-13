@@ -3,8 +3,12 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import WebGLBoundary from "./WebGLBoundary";
 
 type Quality = "high" | "medium" | "low";
+
+// Long enough for the loader's entrance tween to finish before WebGL start-up.
+const PREWARM_DELAY_MS = 1600;
 
 const vertexShader = /* glsl */ `
 uniform float uTime;
@@ -55,7 +59,6 @@ void main() {
   float scroll = uScroll;
   float speed = clamp(abs(uVelocity), 0.0, 1.0);
 
-  float chapter = smoothstep(0.0, 1.0, scroll);
   float slowT = t * 0.62;
   float fastT = t * 1.15;
 
@@ -154,6 +157,7 @@ void main() {
 const fragmentShader = /* glsl */ `
 uniform float uTime;
 uniform float uScroll;
+uniform float uDark;
 uniform vec2 uPointer;
 uniform vec2 uPointerMotion;
 uniform float uIntro;
@@ -172,10 +176,10 @@ void main() {
   vec3 graphite = vec3(0.075, 0.090, 0.092);
   vec3 ink = vec3(0.025, 0.035, 0.036);
 
-  float darkBand = smoothstep(0.38, 0.60, scroll) * (1.0 - smoothstep(0.76, 0.94, scroll));
+  float darkBand = uDark;
   vec3 base = mix(ivory, pearl, smoothstep(0.08, 0.48, scroll));
   base = mix(base, graphite, darkBand * 0.92);
-  base = mix(base, ivory, smoothstep(0.84, 1.0, scroll));
+  base = mix(base, ivory, smoothstep(0.84, 1.0, scroll) * (1.0 - darkBand));
 
   // The velvet nap flows mostly left -> right and bends upward in a soft / curve.
   vec2 windUv = vUv;
@@ -308,6 +312,7 @@ void main() {
 const mobileFragmentShader = /* glsl */ `
 uniform float uTime;
 uniform float uScroll;
+uniform float uDark;
 uniform float uIntro;
 uniform float uIntroProgress;
 
@@ -324,13 +329,11 @@ void main() {
   vec3 graphite = vec3(0.075, 0.090, 0.092);
   vec3 ink = vec3(0.025, 0.035, 0.036);
 
-  float darkBand =
-    smoothstep(0.38, 0.60, scroll) *
-    (1.0 - smoothstep(0.76, 0.94, scroll));
+  float darkBand = uDark;
 
   vec3 base = mix(ivory, pearl, smoothstep(0.08, 0.48, scroll));
   base = mix(base, graphite, darkBand * 0.92);
-  base = mix(base, ivory, smoothstep(0.84, 1.0, scroll));
+  base = mix(base, ivory, smoothstep(0.84, 1.0, scroll) * (1.0 - darkBand));
 
   vec2 windUv = vUv;
   windUv.x += uTime * 0.016 + sin(vUv.y * 3.6 - uTime * 0.28) * 0.016;
@@ -468,11 +471,15 @@ function MaterialField({
   const lastY = useRef(0);
   const lastPointerT = useRef(0);
   const scrollRange = useRef(1);
+  // Document positions where the sections with light text begin and end.
+  const darkFrom = useRef(Infinity);
+  const darkTo = useRef(Infinity);
 
   const material = useMemo(() => new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uScroll: { value: 0 },
+      uDark: { value: 0 },
       uVelocity: { value: 0 },
       uPointer: { value: new THREE.Vector2(0.5, 0.5) },
       uPointerMotion: { value: new THREE.Vector2() },
@@ -491,6 +498,12 @@ function MaterialField({
 
   useEffect(() => {
     const updateScrollRange = () => {
+      const sectionTop = (selector: string) => {
+        const section = document.querySelector(selector);
+        return section ? section.getBoundingClientRect().top + window.scrollY : Infinity;
+      };
+      darkFrom.current = sectionTop(".v2-results");
+      darkTo.current = sectionTop(".v2-faq");
       scrollRange.current = Math.max(
         document.documentElement.scrollHeight - window.innerHeight,
         1,
@@ -588,6 +601,17 @@ function MaterialField({
       3.0,
       delta,
     );
+    // The page darkens slowly, over more than a screen of scrolling. It is half way
+    // when a section's top edge is mid-screen, so text is read on a matching shade.
+    const viewport = window.innerHeight;
+    const passed = (top: number) =>
+      THREE.MathUtils.smoothstep(scrollY + viewport * 1.2 - top, 0, viewport * 1.4);
+    material.uniforms.uDark.value = THREE.MathUtils.damp(
+      material.uniforms.uDark.value,
+      passed(darkFrom.current) * (1 - passed(darkTo.current)),
+      3.0,
+      delta,
+    );
     material.uniforms.uVelocity.value = THREE.MathUtils.damp(
       material.uniforms.uVelocity.value,
       velocityTarget.current,
@@ -617,12 +641,9 @@ function MaterialField({
 
     const win = window as Window & {
       __wvV2IntroState?: { active: boolean; progress: number };
-      __wvV2IntroSeen?: boolean;
     };
     const introState = win.__wvV2IntroState;
-    const introTarget = introState
-      ? (introState.active ? 1 : 0)
-      : (win.__wvV2IntroSeen ? 0 : 1);
+    const introTarget = introState && !introState.active ? 0 : 1;
     const introProgress = introState ? introState.progress / 100 : 0;
 
     material.uniforms.uIntro.value = THREE.MathUtils.damp(
@@ -764,6 +785,7 @@ export default function V2Scene() {
   const [constrained, setConstrained] = useState(false);
   const [ready, setReady] = useState(false);
   const [canStart, setCanStart] = useState(false);
+  const [prewarm, setPrewarm] = useState(false);
 
   const handlePerformanceDrop = useCallback(() => {
     setConstrained(true);
@@ -778,8 +800,14 @@ export default function V2Scene() {
       return;
     }
 
+    // Create the context and compile shaders while the loader still covers the
+    // page, so that work does not stall the hand-off transition.
+    const prewarmTimer = window.setTimeout(() => setPrewarm(true), PREWARM_DELAY_MS);
     window.addEventListener("wv:intro-handoff", start, { once: true });
-    return () => window.removeEventListener("wv:intro-handoff", start);
+    return () => {
+      window.clearTimeout(prewarmTimer);
+      window.removeEventListener("wv:intro-handoff", start);
+    };
   }, []);
 
   useEffect(() => {
@@ -814,14 +842,7 @@ export default function V2Scene() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!reduced) return;
-    const win = window as Window & { __wvV2SceneReady?: boolean };
-    win.__wvV2SceneReady = true;
-    window.dispatchEvent(new Event("wv:v2-scene-ready"));
-  }, [reduced]);
-
-  if (!canStart) {
+  if (!canStart && (!prewarm || reduced)) {
     return <div className="v2-canvas-shell v2-canvas-fallback" aria-hidden="true" />;
   }
 
@@ -838,34 +859,40 @@ export default function V2Scene() {
         : [1, 1.05];
 
   return (
-    <div className={`v2-canvas-shell ${ready ? "is-ready" : ""}`} aria-hidden="true">
-      <Canvas
-        frameloop={mobile ? "demand" : "always"}
-        dpr={dpr}
-        camera={{ position: [0, 0, 5.15], fov: 42 }}
-        gl={{
-          alpha: true,
-          antialias: !mobile && quality !== "low",
-          powerPreference: "high-performance",
-          stencil: false,
-        }}
-        onCreated={() => {
-          setReady(true);
-          const win = window as Window & { __wvV2SceneReady?: boolean };
-          win.__wvV2SceneReady = true;
-          window.dispatchEvent(new Event("wv:v2-scene-ready"));
-        }}
+    <WebGLBoundary fallback={<div className="v2-canvas-shell v2-canvas-fallback is-ready" aria-hidden="true" />}>
+      <div
+        className={`v2-canvas-shell ${ready && canStart ? "is-ready" : ""}`}
+        // The shell now exists before the hand-off; without this it would cross-fade
+        // in under the loader instead of already being there.
+        style={{ transition: "none" }}
+        aria-hidden="true"
       >
-        {mobile && (
-          <MobileFrameDriver
-            constrained={constrained}
-            onPerformanceDrop={handlePerformanceDrop}
-          />
-        )}
-        <MaterialField quality={quality} mobile={mobile} />
-        {!mobile && <DustField quality={quality} />}
-      </Canvas>
-      <div className="v2-canvas-atmosphere" />
-    </div>
+        <Canvas
+          frameloop={!canStart ? "never" : mobile ? "demand" : "always"}
+          dpr={dpr}
+          camera={{ position: [0, 0, 5.15], fov: 42 }}
+          gl={{
+            alpha: true,
+            antialias: !mobile && quality !== "low",
+            powerPreference: "high-performance",
+            stencil: false,
+          }}
+          onCreated={({ gl, scene, camera }) => {
+            gl.compileAsync(scene, camera).catch(() => {});
+            setReady(true);
+          }}
+        >
+          {mobile && canStart && (
+            <MobileFrameDriver
+              constrained={constrained}
+              onPerformanceDrop={handlePerformanceDrop}
+            />
+          )}
+          <MaterialField quality={quality} mobile={mobile} />
+          {!mobile && <DustField quality={quality} />}
+        </Canvas>
+        <div className="v2-canvas-atmosphere" />
+      </div>
+    </WebGLBoundary>
   );
 }

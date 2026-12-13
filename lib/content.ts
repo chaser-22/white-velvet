@@ -52,6 +52,14 @@ export const bookingServices = [
   "Annat / rådgivning",
 ];
 
+export const timeSlots = [
+  "08:00–11:00",
+  "11:00–14:00",
+  "14:00–17:00",
+  "17:00–20:00",
+  "Flexibel",
+];
+
 export const faqs = [
   {
     q: "Vilka typer av mattor kan ni rengöra?",

@@ -53,10 +53,12 @@ export default function MotionEngine() {
             wheelMultiplier: 0.9,
             touchMultiplier: 1,
             syncTouch: false,
-            anchors: {
-              offset: -88,
-              duration: 1,
-            },
+            // Lenis already honours the CSS scroll-padding-top that clears the header.
+            anchors: { duration: 1 },
+            // Lets the wheel scroll the booking text box instead of the page.
+            allowNestedScroll: true,
+            // Lenis scrolls programmatically, which `overflow: hidden` does not block.
+            virtualScroll: () => !document.documentElement.classList.contains("v2-menu-open"),
           });
 
       let resizeTimer = 0;
@@ -135,7 +137,6 @@ export default function MotionEngine() {
       if (site) {
         const services = site.querySelector(".v2-services");
         if (services) {
-          const label = services.querySelector(".v2-section-label");
           const heading = services.querySelector(".v2-service-intro h2");
 
           if (heading) {
