@@ -156,7 +156,7 @@ export default function BookingWizard() {
           >
             {labels.map((label, i) => (
               <div className={i <= step ? "active" : ""} key={label} aria-current={i === step ? "step" : undefined}>
-                <span>{i < step ? <Check size={13} /> : i + 1}</span>
+                <span key={i < step ? "done" : "number"}>{i < step ? <Check size={13} /> : i + 1}</span>
                 <small>{label}</small>
               </div>
             ))}
@@ -272,13 +272,19 @@ export default function BookingWizard() {
               <button type="button" className="button button-ghost" disabled={step === 0 || status === "loading" || transitioning} onClick={() => moveToStep(Math.max(0, step - 1), "backward")}>
                 <ArrowLeft size={16} /> Tillbaka
               </button>
+              {/* Browser translators move text into their own elements. React then crashes if it
+                  has to remove that text itself, so changing labels are swapped as whole elements (by key). */}
               {step < 4 ? (
-                <button type="button" className="button button-light" disabled={!canNext || transitioning} onClick={() => moveToStep(step + 1, "forward")}>
+                <button key="next" type="button" className="button button-light" disabled={!canNext || transitioning} onClick={() => moveToStep(step + 1, "forward")}>
                   Fortsätt <ArrowRight size={16} />
                 </button>
               ) : (
-                <button type="submit" className="button button-light" disabled={!canNext || status === "loading" || transitioning}>
-                  {status === "loading" ? <><Loader2 className="spin" size={16} /> Skickar…</> : <>Skicka förfrågan <ArrowRight size={16} /></>}
+                <button key="send" type="submit" className="button button-light" disabled={!canNext || status === "loading" || transitioning}>
+                  {status === "loading" ? (
+                    <span key="sending" style={{ display: "contents" }}><Loader2 className="spin" size={16} /> Skickar…</span>
+                  ) : (
+                    <span key="idle" style={{ display: "contents" }}>Skicka förfrågan <ArrowRight size={16} /></span>
+                  )}
                 </button>
               )}
             </div>

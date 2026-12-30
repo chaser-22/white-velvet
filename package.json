@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
+    "build:loopia": "node scripts/build-loopia.mjs",
+    "upload:loopia": "node scripts/upload-loopia.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"

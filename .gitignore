@@ -4,6 +4,10 @@ node_modules/
 # Next.js
 .next/
 out/
+dist-loopia/
+
+# Mail password for the Loopia booking script
+booking-config.php
 
 # production
 build/

@@ -44,6 +44,10 @@ Without those variables, the booking route validates requests and logs a referen
 
 The route sends the business email first and treats that as the result of the request; the customer confirmation is best-effort. Requests are limited per IP and per email address, but the counters are in memory and per server instance. For stricter limits, move them to a shared store.
 
+## Loopia hosting
+
+`npm run build:loopia` builds the site as plain files with a PHP booking script. See [loopia/README.md](loopia/README.md).
+
 ## Content that should be confirmed before launch
 
 The current White Velvet site is inconsistent about `Båt & husbil` vs `Garagerengöring`. This build preserves both as booking options while presenting Båt & husbil as the fourth visible service. Confirm the final service list with the client before launch.

@@ -7,3 +7,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: "https://white-velvet.se/cookies", changeFrequency: "yearly", priority: 0.2 },
   ];
 }
+
+// Lets the Loopia build write this to a file.
+export const dynamic = "force-static";

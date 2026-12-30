@@ -49,3 +49,6 @@ export default function Image() {
     size,
   );
 }
+
+// Lets the Loopia build write this to a file.
+export const dynamic = "force-static";

@@ -6,3 +6,6 @@ export default function robots(): MetadataRoute.Robots {
     sitemap: "https://white-velvet.se/sitemap.xml",
   };
 }
+
+// Lets the Loopia build write this to a file.
+export const dynamic = "force-static";
