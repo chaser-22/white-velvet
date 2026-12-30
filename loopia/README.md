@@ -75,6 +75,6 @@ be delivered, check the mailbox password; Loopia's error log has the reason.
 Pushing to GitHub does **not** update Loopia. Run `npm run build:loopia` again and
 upload the contents of `dist-loopia`, overwriting the old files.
 
-The booking rules and email texts exist twice: `app/api/booking/route.node.ts`
+The booking rules and email texts exist twice: `app/api/booking/route.ts`
 (Vercel) and `loopia/public_html/api/booking.php` (Loopia). Change both. Services
 and time slots come from `lib/content.ts` for both.

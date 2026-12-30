@@ -15,8 +15,6 @@ const securityHeaders = [
 ];
 
 const serverConfig: NextConfig = {
-  // route.node.ts files need a Node server, so only server builds include them.
-  pageExtensions: ["tsx", "ts", "jsx", "js", "node.ts"],
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 86400,
@@ -34,7 +32,9 @@ const serverConfig: NextConfig = {
 const loopiaConfig: NextConfig = {
   output: "export",
   distDir: "dist-loopia",
-  pageExtensions: ["tsx", "ts", "jsx", "js"],
+  // Leaving out "ts" skips app/api/booking/route.ts, which needs a Node server.
+  // App files that belong in this build must therefore end in .tsx.
+  pageExtensions: ["tsx", "jsx"],
   images: { unoptimized: true },
 };
 

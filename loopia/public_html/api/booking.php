@@ -1,5 +1,5 @@
 <?php
-// Booking endpoint for the Loopia build. It mirrors app/api/booking/route.node.ts:
+// Booking endpoint for the Loopia build. It mirrors app/api/booking/route.ts:
 // when the rules or the email text change there, change them here too.
 // Mail goes out through Loopia's SMTP server with the login in booking-config.php.
 
